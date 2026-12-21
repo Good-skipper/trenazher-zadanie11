@@ -731,3 +731,54 @@ THEORY_MARKDOWN = """
 В тренажёре порядок цифр не важен: «134», «431», «1, 3, 4» — всё принимается.
 Если выбрал неверно — не страшно: после ответа покажется разбор.
 """
+
+
+# ---------------------------------------------------------------------------
+# Журнал (схема вкладки) и приёмочные тесты (selftest)
+# ---------------------------------------------------------------------------
+
+WORKSHEET_DEFAULT = "результаты_задание11"
+CSV_NAME = "результаты_тренажёр_задание11.csv"
+
+JOURNAL_COLUMNS = [
+    "дата_время", "фамилия_имя", "класс", "режим",
+    "всего_баллов", "всего_макс", "процент", "отметка",
+    "тема_olict", "тема_metafora", "тема_sravnenie", "тема_epitet", "тема_fraze",
+    "длительность_мин", "ошибки",
+    "id_попытки",
+]
+
+JOURNAL_NUMERIC = ["всего_баллов", "всего_макс", "процент"]
+
+
+def task_signature(task: dict) -> str:
+    """Уникальный ключ задания (для проверки повторов в сборках selftest)."""
+    return _signature(task)
+
+
+def selftest_extra() -> list[str]:
+    """Специфичные приёмочные тесты: цифровой ответ и квота тропов."""
+    problems: list[str] = []
+    tests = [
+        ("134", ["134"], True),
+        ("431", ["134"], True),
+        ("1, 3, 4", ["134"], True),
+        ("12 3", ["123"], True),
+        ("6", ["134"], False),
+        ("15", ["134"], False),
+        ("", ["134"], False),
+        ("235", ["134"], False),
+    ]
+    for given, keys, expected in tests:
+        if check_answer(given, keys) != expected:
+            problems.append(f"check_answer({given!r}) != {expected}")
+    import collections
+    quota = 0
+    for _ in range(300):
+        qz = build_quiz(QUIZ_SIZE)
+        counts = collections.Counter(x["trop"] for x in qz)
+        if any(v < MIN_PER_TROP for v in counts.values()):
+            quota += 1
+    if quota:
+        problems.append(f"квота тропов: нарушена в {quota} из 300 сборок")
+    return problems
